@@ -1,5 +1,21 @@
 # Performance report
 
+## v1.1.0 review
+
+Repeated the same isolated loopback HTTP benchmark on the Windows workstation.
+
+| Events | Concurrent requests | Events/sec | Median ms | p95 ms | Dashboard ms |
+|---:|---:|---:|---:|---:|---:|
+| 100 | 1 | 158.34 | 5.92 | 9.28 | 6.47 |
+| 1,000 | 1 | 199.95 | 4.76 | 7.06 | 11.83 |
+| 5,000 | 1 | 180.06 | 4.85 | 9.53 | 27.93 |
+| 10,000 | 1 | 213.28 | 4.24 | 7.03 | 102.87 |
+| 1,000 | 8 | 147.63 | 22.36 | 57.72 | 72.21 |
+
+HTTP readiness took 1,613.88 ms. Peak Uvicorn working set was 102.25 MiB. The alert was observed in 10.51 ms and the SSE revision in 1,018.34 ms from the synthetic trigger. SQLite plus sidecars measured 8,900,616 bytes. All 17,100 test events remained visible after process restart.
+
+## v1.0.0 baseline
+
 Measured over localhost on Windows 11 with approximately 7.7 GiB usable physical RAM. A disposable application process, fresh SQLite database and real authenticated HTTP requests were used. Workloads are cumulative, sequential except the final eight-client case, and report latency at the client. This is a workstation measurement and does not establish a capacity guarantee.
 
 | Events | Concurrent requests | Events/sec | Median ms | p95 ms | Dashboard ms |

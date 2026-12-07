@@ -1,5 +1,17 @@
 # Defect resolution
 
+## v1.1.0
+
+| Reproduced condition | Correction and verification |
+|---|---|
+| Windows bootstrap password inherited access for broad local groups. | Restrict the password file to the launch identity before writing a new secret. Verified fresh and upgraded ACLs, Git exclusion and reset behavior. |
+| Changing the FHIRCore connector URL still prepared its stored credentials for the changed destination. | Require an exact URL pin for credentials. The regression fails if the HTTP client is created for the unauthorized destination. |
+| A connector without a first check could never become stale, and restarting discarded the current check timestamp. | Use persisted configuration and observation timestamps for stale age. Verified deduplication and recovery after a new check. |
+| Chromium could show “Live updates” while offline if the existing EventSource had not yet failed. | Close the stream on the browser offline event and reconnect on the online event. Verified the dashboard refresh includes an observation written while offline. |
+| ImageFlow rejected the default caller with a generic transport message. | Report peer rejection separately. The unchanged Orthanc log identifies the missing calling AE allowlist entry. |
+
+## v1.0.0
+
 | Defect and reproduction | Resolution and regression |
 |---|---|
 | A minimal MLLP response with MSA as the first segment appeared degraded because the start byte was treated as segment text. | Validate and remove MLLP framing before parsing. The real TCP fixture exercises accepted, timed out and disconnected transport. |
