@@ -111,12 +111,28 @@ function Workspace({ user, endSession }: { user: Viewer; endSession: () => void 
     localStorage.setItem('pulse-theme', theme);
   }, [theme]);
   useEffect(() => {
-    const stream = new EventSource('/api/stream');
+    let stream: EventSource | undefined;
     const refresh = () => { setConnected(true); setRevision(value => value + 1); };
-    stream.onopen = refresh;
-    stream.addEventListener('update', refresh);
-    stream.onerror = () => { setConnected(false); api('me').catch(error => { if (error.message === 'Sign in required') endSession(); }); };
-    return () => stream.close();
+    const disconnect = () => {
+      stream?.close();
+      stream = undefined;
+      setConnected(false);
+    };
+    const connect = () => {
+      if (stream || !navigator.onLine) return;
+      stream = new EventSource('/api/stream');
+      stream.onopen = refresh;
+      stream.addEventListener('update', refresh);
+      stream.onerror = () => { setConnected(false); api('me').catch(error => { if (error.message === 'Sign in required') endSession(); }); };
+    };
+    connect();
+    window.addEventListener('online', connect);
+    window.addEventListener('offline', disconnect);
+    return () => {
+      stream?.close();
+      window.removeEventListener('online', connect);
+      window.removeEventListener('offline', disconnect);
+    };
   }, [endSession]);
   function navigate(next: string, query = '') { setPage(next); location.hash = encodeURIComponent(next); setMobile(false); setSearch(query); setFailure(''); setSelected(null); setDraft(null); setNotice(''); setToken(''); }
   const windowQuery = useMemo(() => {

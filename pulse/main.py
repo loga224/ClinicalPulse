@@ -45,7 +45,7 @@ async def lifespan(_):
                 await task
 
 
-app = FastAPI(title="ClinicalPulse", version="1.0.0", lifespan=lifespan)
+app = FastAPI(title="ClinicalPulse", version="1.1.0", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]", "testserver"])
 
 
@@ -193,6 +193,8 @@ def receive(item: Event, connector: Machine, response: Response):
     if item.source != connector["source"]:
         raise HTTPException(403, "Credential is scoped to a different source")
     with db(True) as c:
+        if not run(c, "SELECT 1 FROM keys WHERE digest=? AND source=?", connector["digest"], item.source).scalar():
+            raise HTTPException(401, "Invalid connector credential")
         outcome = ingest(c, item, "connector")
     if outcome == "duplicate":
         response.status_code = 200

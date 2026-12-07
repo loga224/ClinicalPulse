@@ -1,6 +1,7 @@
 import hashlib
 import os
 import secrets
+import subprocess
 from collections import OrderedDict
 from hmac import compare_digest
 from threading import Lock
@@ -13,6 +14,7 @@ COOKIE = "pulse_session"
 LIFETIME = 8 * 3600
 limits = OrderedDict()
 limits_lock = Lock()
+PASSWORD_FILE = ROOT / "admin-password.txt"
 
 
 def digest(value):
@@ -25,15 +27,44 @@ def password_hash(password, salt=None):
     return f"{salt}:{hashed.hex()}"
 
 
+def protect_password_file():
+    if os.name != "nt":
+        PASSWORD_FILE.chmod(0o600)
+        return
+    script = """
+$ErrorActionPreference = 'Stop'
+$path = $env:PULSE_PRIVATE_PASSWORD_FILE
+$acl = Get-Acl -LiteralPath $path
+$acl.SetAccessRuleProtection($true, $false)
+foreach ($rule in @($acl.Access)) { $acl.RemoveAccessRuleSpecific($rule) }
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+$acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','Allow'))
+Set-Acl -LiteralPath $path -AclObject $acl
+"""
+    subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
+                   env=dict(os.environ, PULSE_PRIVATE_PASSWORD_FILE=str(PASSWORD_FILE)), check=True,
+                   capture_output=True, creationflags=subprocess.CREATE_NO_WINDOW)
+
+
 def bootstrap(c):
+    if PASSWORD_FILE.exists():
+        protect_password_file()
     if run(c, "SELECT COUNT(*) FROM users").scalar():
         return
-    password = os.getenv("PULSE_ADMIN_PASSWORD") or secrets.token_urlsafe(22)
-    if len(password) < 14:
-        raise RuntimeError("PULSE_ADMIN_PASSWORD must contain at least 14 characters")
+    supplied = os.getenv("PULSE_ADMIN_PASSWORD")
+    password = secrets.token_urlsafe(22) if supplied is None else supplied
+    if not 14 <= len(password) <= 256:
+        raise RuntimeError("PULSE_ADMIN_PASSWORD must contain 14 to 256 characters")
     run(c, "INSERT INTO users VALUES('admin',?,'administrator')", password_hash(password))
-    if "PULSE_ADMIN_PASSWORD" not in os.environ:
-        (ROOT / "admin-password.txt").write_text(password, encoding="utf-8")
+    if supplied is None:
+        fd = os.open(PASSWORD_FILE, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        os.close(fd)
+        try:
+            protect_password_file()
+            PASSWORD_FILE.write_text(password, encoding="utf-8")
+        except Exception:
+            PASSWORD_FILE.unlink(missing_ok=True)
+            raise
 
 
 def rate_limit(key, maximum, interval):
@@ -48,6 +79,21 @@ def rate_limit(key, maximum, interval):
             limits.popitem(last=False)
     if count >= maximum:
         raise HTTPException(429, "Rate limit exceeded")
+
+
+def reset_admin(password):
+    if not 14 <= len(password) <= 256:
+        raise ValueError("Password must contain 14 to 256 characters")
+    if PASSWORD_FILE.exists():
+        protect_password_file()
+    hashed = password_hash(password)
+    with db(True) as c:
+        result = run(c, "UPDATE users SET password=? WHERE name='admin' AND role='administrator'", hashed)
+        if not result.rowcount:
+            raise ValueError("The bootstrap administrator does not exist")
+        run(c, "DELETE FROM sessions WHERE name='admin'")
+        audit(c, "local operator", "reset administrator password", "admin")
+    PASSWORD_FILE.unlink(missing_ok=True)
 
 
 def session(token):
@@ -85,7 +131,7 @@ async def machine(authorization: str = Header("")):
     if scheme.lower() != "bearer" or not 32 <= len(token) <= 100:
         raise HTTPException(401, "Connector credential required")
     with db() as c:
-        records = rows(c, "SELECT name,source FROM keys WHERE digest=?", digest(token))
+        records = rows(c, "SELECT name,source,digest FROM keys WHERE digest=?", digest(token))
     if not records:
         raise HTTPException(401, "Invalid connector credential")
     rate_limit("machine:" + records[0]["name"], 1000, 1)
@@ -104,6 +150,9 @@ def authenticate(item, address):
         raise HTTPException(401, "Invalid credentials")
     token = secrets.token_urlsafe(32)
     with db(True) as c:
+        current = rows(c, "SELECT password,role FROM users WHERE name=?", item.name)
+        if not current or current[0]["password"] != stored:
+            raise HTTPException(401, "Invalid credentials")
         run(c, "INSERT INTO sessions VALUES(?,?,?)", digest(token), item.name, now() + LIFETIME)
         audit(c, item.name, "login", "-")
-    return token, {"name": item.name, "role": users[0]["role"]}
+    return token, {"name": item.name, "role": current[0]["role"]}

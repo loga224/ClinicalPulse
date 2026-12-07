@@ -24,6 +24,7 @@ CATALOG = [
     ("patientresolve", "PatientResolve", "fhir", "http://127.0.0.1:8769/fhir/metadata", "FHIR R4 capability statement"),
     ("imageflow", "ImageFlow / Orthanc", "dicom", "dicom://127.0.0.1:4242", "DICOM verification association"),
 ]
+CATALOG_ENDPOINTS = {entry[0]: entry[3] for entry in CATALOG}
 
 
 def validate_endpoint(kind, endpoint):
@@ -60,12 +61,14 @@ def set_interface(c, item, actor, origin="connector", seed=False):
     placeholders = ",".join("?" for _ in values)
     update = ",".join(f"{field}=excluded.{field}" for field in values if field != "id")
     conflict = "DO NOTHING" if seed else f"""DO UPDATE SET {update},
-        state=excluded.state, checked=NULL, last_ok=NULL, last_failure=NULL, reason=NULL, streak=0
+        state=excluded.state, checked=NULL, last_ok=NULL, last_failure=NULL, reason=NULL, streak=0,
+        monitor_since=excluded.monitor_since
         WHERE interfaces.origin='connector'"""
     state = "unknown" if item.enabled else "disabled"
-    run(c, f"INSERT INTO interfaces({fields},origin,state) VALUES({placeholders},?,?) ON CONFLICT(id) {conflict}",
-        *values.values(), origin, state)
+    run(c, f"INSERT INTO interfaces({fields},origin,state,monitor_since) VALUES({placeholders},?,?,?) ON CONFLICT(id) {conflict}",
+        *values.values(), origin, state, now())
     if not seed:
+        run(c, "DELETE FROM connector_snapshots WHERE interface=?", item.id)
         audit(c, actor, "configure interface", item.id)
         change(c, "interfaces")
 
@@ -88,6 +91,8 @@ def cecho(host, port, title, timeout):
     ae.add_requested_context(Verification)
     ae.acse_timeout = ae.dimse_timeout = ae.network_timeout = ae.connection_timeout = timeout
     association = ae.associate(host, port, ae_title=title)
+    if association.is_rejected:
+        return "unavailable", "DICOM association rejected by peer"
     if not association.is_established:
         return "unavailable", "DICOM association failed"
     try:
@@ -147,6 +152,10 @@ async def probe(item, observation=None):
                 user = os.getenv(f"PULSE_CONNECTOR_{key}_USER")
                 password = os.getenv(f"PULSE_CONNECTOR_{key}_PASSWORD")
                 headers = {"Accept": "application/fhir+json"} if kind == "fhir" else {}
+                if token or user or password:
+                    approved = os.getenv(f"PULSE_CONNECTOR_{key}_ENDPOINT", CATALOG_ENDPOINTS.get(item["id"], ""))
+                    if not approved or validate_endpoint(kind, approved)[2] != url:
+                        return "degraded", "Connector credentials are not authorized for this endpoint"
                 if token:
                     headers["Authorization"] = f"Bearer {token}"
                 auth = (user, password) if user and password and not token else None
@@ -225,9 +234,9 @@ def record_check(c, item, state, reason, duration):
         last_failure=CASE WHEN ?<>'healthy' THEN ? ELSE last_failure END, reason=?,
         streak=CASE WHEN ?='healthy' THEN 0 ELSE streak+1 END
         WHERE id=? AND enabled=1 AND endpoint=? AND checked IS ?
-        AND kind=? AND ae_title=? AND timeout=? AND interval=?""",
+        AND kind=? AND ae_title=? AND timeout=? AND interval=? AND monitor_since=?""",
         state, ts, state, ts, state, ts, reason, state, item["id"], item["endpoint"], item["checked"],
-        item["kind"], item["ae_title"], item["timeout"], item["interval"])
+        item["kind"], item["ae_title"], item["timeout"], item["interval"], item["monitor_since"])
     if result.rowcount:
         run(c, "INSERT INTO checks(interface,ts,state,duration,reason) VALUES(?,?,?,?,?)",
             item["id"], ts, state, duration, reason)

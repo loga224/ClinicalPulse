@@ -41,6 +41,9 @@ def initialize():
         for statement in SCHEMA.split(";"):
             if statement.strip():
                 run(c, statement)
+        if "monitor_since" not in {row["name"] for row in rows(c, "PRAGMA table_info(interfaces)")}:
+            run(c, "ALTER TABLE interfaces ADD COLUMN monitor_since REAL NOT NULL DEFAULT 0")
+        run(c, "UPDATE interfaces SET monitor_since=? WHERE monitor_since=0", now())
 
 
 SCHEMA = """
@@ -58,7 +61,8 @@ CREATE TABLE IF NOT EXISTS interfaces (
  description TEXT NOT NULL, owner TEXT NOT NULL, kind TEXT NOT NULL, endpoint TEXT NOT NULL,
  ae_title TEXT NOT NULL, interval INTEGER NOT NULL, timeout REAL NOT NULL, enabled INTEGER NOT NULL,
  origin TEXT NOT NULL, state TEXT NOT NULL DEFAULT 'unknown', checked REAL, last_ok REAL,
- last_failure REAL, reason TEXT, streak INTEGER NOT NULL DEFAULT 0
+ last_failure REAL, reason TEXT, streak INTEGER NOT NULL DEFAULT 0,
+ monitor_since REAL NOT NULL DEFAULT 0
 );
 CREATE TABLE IF NOT EXISTS checks (
  seq INTEGER PRIMARY KEY, interface TEXT NOT NULL REFERENCES interfaces(id),

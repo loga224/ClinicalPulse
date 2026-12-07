@@ -120,7 +120,7 @@ def group_events(c, group, where, args):
 
 def evaluate(c):
     ts = now()
-    for rule in rows(c, """SELECT r.*,i.state,i.checked,i.streak FROM rules r
+    for rule in rows(c, """SELECT r.*,i.state,i.checked,i.streak,i.monitor_since,i.last_ok,i.last_failure FROM rules r
                            JOIN interfaces i ON i.id=r.interface WHERE r.enabled=1 AND i.enabled=1"""):
         window = ts - rule["window"]
         condition = rule["condition"]
@@ -144,15 +144,17 @@ def evaluate(c):
             "latency": stats["latency"], "queue": stats["queue"] or 0,
             "missing_ack": missing_ack, "authorization": stats["authorization"] or 0,
             "retries": stats["retries"] or 0, "inactive": float(stats["samples"] == 0),
-            "stale": (ts - rule["checked"]) if rule["checked"] is not None else None,
+            "stale": ts - max(value for value in (
+                rule["monitor_since"], rule["checked"], rule["last_ok"], rule["last_failure"]) if value is not None),
         }
         observed = measurements[condition]
         check_condition = condition in {"connectivity", "unavailable", "stale"}
         if check_condition:
             sample_count = run(c, "SELECT COUNT(*) FROM checks WHERE interface=? AND ts>=?",
                                rule["interface"], window).scalar()
-            if condition == "stale" and rule["checked"] is not None:
-                sample_count = max(1, sample_count)
+            if condition == "stale":
+                sample_count = max(1, run(c, "SELECT COUNT(*) FROM checks WHERE interface=? AND ts>=?",
+                                          rule["interface"], rule["monitor_since"]).scalar())
         else:
             sample_count = 1 if condition == "inactive" else stats["samples"]
         sufficient = sample_count >= rule["minimum"] and observed is not None

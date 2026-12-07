@@ -35,7 +35,7 @@ test('outage, alert acknowledgment, incident, transaction trace, recovery and ex
   await incident.getByRole('button',{name:'Open incident'}).click();
   await expect(page.getByText('Incident opened')).toBeVisible();
   await page.getByRole('button',{name:'Failed transactions',exact:true}).click();
-  await page.getByRole('button',{name:'Trace',exact:true}).first().click();
+  await page.getByRole('row').filter({hasText:'transport'}).first().getByRole('button',{name:'Trace',exact:true}).click();
   await expect(page.getByRole('heading',{name:'Chronological trace'})).toBeVisible();
   await expect(page.getByRole('row').filter({hasText:'transport'}).first()).toBeVisible();
   await page.getByRole('button',{name:'Simulation',exact:true}).click();
@@ -62,6 +62,36 @@ test('outage, alert acknowledgment, incident, transaction trace, recovery and ex
   await page.getByRole('button',{name:'Simulation',exact:true}).click();
   await page.getByRole('button',{name:'Stop simulation'}).click();
   await expect(page.getByText('Stopped · recovery')).toBeVisible();
+});
+
+test('SSE reconnect refreshes observations committed while the browser is offline', async ({ page, context, request }) => {
+  await page.goto('/');
+  await page.getByLabel('Password').fill(password());
+  await page.getByRole('button',{name:'Sign in',exact:true}).click();
+  await expect(page.getByText('Live updates',{exact:true})).toBeVisible();
+  await expect(page.locator('.stat').filter({hasText:'Transactions'}).locator('strong')).toBeVisible();
+  await context.setOffline(true);
+  await expect(page.getByText('Reconnecting',{exact:true})).toBeVisible();
+  expect((await request.post('/api/login',{data:{name:'admin',password:password()}})).ok()).toBeTruthy();
+  const name = 'reconnect-'+Date.now();
+  const issued = await request.put('/api/keys',{data:{name,source:'browser-review'}});
+  expect(issued.ok()).toBeTruthy();
+  const { token } = await issued.json();
+  try {
+    const sent = await request.post('/api/ingest',{headers:{Authorization:'Bearer '+token},data:{
+      id:name,correlation:name,interface:'fhirforge',source:'browser-review',destination:'synthetic',
+      protocol:'HTTP',operation:'verification',stage:'processed',ts:new Date().toISOString(),status:'success',
+    }});
+    expect(sent.status()).toBe(201);
+    await context.setOffline(false);
+    await expect(page.getByText('Live updates',{exact:true})).toBeVisible({timeout:15000});
+    const persisted = await (await request.get('/api/metrics')).json();
+    await expect(page.locator('.stat').filter({hasText:'Transactions'}).locator('strong'))
+      .toHaveText(new Intl.NumberFormat().format(persisted.total));
+  } finally {
+    await context.setOffline(false);
+    await request.delete('/api/keys/'+name);
+  }
 });
 
 for (const [width,height] of [[800,950],[390,844]]) {
