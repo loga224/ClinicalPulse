@@ -1,0 +1,16 @@
+{
+  "id": "synthetic-message-ack-001",
+  "correlation": "synthetic-message-001",
+  "interface": "fhirforge",
+  "source": "fixture",
+  "destination": "synthetic-receiver",
+  "protocol": "HL7",
+  "operation": "ADT-A01",
+  "stage": "acknowledged",
+  "ts": "2026-12-07T02:30:00Z",
+  "status": "failure",
+  "failure": "ack_rejection",
+  "duration": 28,
+  "control_id": "SYN-001",
+  "ack": "AR"
+}

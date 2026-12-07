@@ -1,0 +1,120 @@
+{
+  "info": {
+    "name": "ClinicalPulse local API",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "base",
+      "value": "http://127.0.0.1:8771"
+    },
+    {
+      "key": "adminPassword",
+      "value": ""
+    },
+    {
+      "key": "ingestionToken",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "Sign in",
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"name\":\"admin\",\"password\":\"{{adminPassword}}\"}"
+        }
+      }
+    },
+    {
+      "name": "interfaces",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/interfaces"
+      }
+    },
+    {
+      "name": "connectors",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/connectors"
+      }
+    },
+    {
+      "name": "metrics",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/metrics"
+      }
+    },
+    {
+      "name": "alerts",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/alerts"
+      }
+    },
+    {
+      "name": "incidents",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/incidents"
+      }
+    },
+    {
+      "name": "report?format=csv",
+      "request": {
+        "method": "GET",
+        "url": "{{base}}/api/report?format=csv"
+      }
+    },
+    {
+      "name": "Ingest synthetic HTTP event",
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.variables.set('eventTimestamp', new Date().toISOString());",
+              "pm.variables.set('eventId', 'postman-' + Date.now());"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "url": "{{base}}/api/ingest",
+        "auth": {
+          "type": "bearer",
+          "bearer": [
+            {
+              "key": "token",
+              "type": "string",
+              "value": "{{ingestionToken}}"
+            }
+          ]
+        },
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\"id\":\"{{eventId}}\",\"correlation\":\"{{eventId}}\",\"interface\":\"fhirforge\",\"source\":\"fixture\",\"destination\":\"demo\",\"protocol\":\"HTTP\",\"operation\":\"delivery\",\"stage\":\"processed\",\"ts\":\"{{eventTimestamp}}\",\"status\":\"success\",\"code\":200}"
+        }
+      }
+    }
+  ]
+}
