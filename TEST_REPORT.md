@@ -1,5 +1,9 @@
 # Verification report
 
+## v1.1.1 restart gate
+
+The password-file ACL regression test now applies the protection twice. The release gate also stops and relaunches the Windows service with the same SQLite database and protected password file, then runs the Chromium workflows against the restarted service.
+
 ## v1.1.0
 
 - Added eight backend regression tests for first-check stale and recovery behavior, exact credential endpoint binding, real HTTP redirect rejection, owner-only password ACL, session expiration and rotation, offline administrator reset, eight-thread ingestion and alert deduplication, and availability and incident denominator calculations.

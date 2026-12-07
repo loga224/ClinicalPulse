@@ -70,6 +70,7 @@ def test_private_password_file(tmp_path, monkeypatch):
     path.touch()
     monkeypatch.setattr(security, "PASSWORD_FILE", path)
     security.protect_password_file()
+    security.protect_password_file()
     if os.name == "nt":
         acl = subprocess.check_output(["icacls", str(path)], text=True)
         for broad_group in ("Authenticated Users", "BUILTIN\\Users", "Everyone", "(I)"):

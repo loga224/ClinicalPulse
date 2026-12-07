@@ -1,5 +1,9 @@
 # Changelog
 
+## v1.1.1
+
+- Fixed Windows startup after a successful earlier launch. An already owner-only bootstrap password ACL is now accepted without rewriting it. Applying a changed ACL uses the file access-rule API.
+
 ## v1.1.0
 
 - Verified live GulfConnect, ClaimBridge and PatientResolve endpoints using isolated synthetic instances. Identified the ImageFlow association policy from its active configuration and server log.

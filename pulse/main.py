@@ -45,7 +45,7 @@ async def lifespan(_):
                 await task
 
 
-app = FastAPI(title="ClinicalPulse", version="1.1.0", lifespan=lifespan)
+app = FastAPI(title="ClinicalPulse", version="1.1.1", lifespan=lifespan)
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "[::1]", "testserver"])
 
 

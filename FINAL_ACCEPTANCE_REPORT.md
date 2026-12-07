@@ -1,5 +1,7 @@
 # Final acceptance
 
+**Current release — v1.1.1.** The v1.1.0 review score applies to the corrected release. After publishing v1.1.0, a second Windows startup exposed an ACL rewrite failure on an already protected file. The patch release fixes that startup regression while preserving the original tags and history.
+
 ## v1.1.0 focused review
 
 **Verdict — accepted as a Windows-local synthetic-data portfolio MVP.** A detached installation verified backend and Chromium suites, TypeScript and the production build. Dependency and credential scans passed. The isolated benchmark confirmed eight-client ingestion, persisted alerts and SSE revisions, and process restart recovery.

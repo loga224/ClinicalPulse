@@ -35,11 +35,15 @@ def protect_password_file():
 $ErrorActionPreference = 'Stop'
 $path = $env:PULSE_PRIVATE_PASSWORD_FILE
 $acl = Get-Acl -LiteralPath $path
+$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
+$rules = @($acl.GetAccessRules($true, $true, [Security.Principal.SecurityIdentifier]))
+if ($acl.AreAccessRulesProtected -and $rules.Count -eq 1 -and
+    $rules[0].IdentityReference -eq $sid -and $rules[0].AccessControlType -eq 'Allow' -and
+    $rules[0].FileSystemRights -eq 'FullControl') { return }
 $acl.SetAccessRuleProtection($true, $false)
 foreach ($rule in @($acl.Access)) { $acl.RemoveAccessRuleSpecific($rule) }
-$sid = [Security.Principal.WindowsIdentity]::GetCurrent().User
 $acl.AddAccessRule([Security.AccessControl.FileSystemAccessRule]::new($sid,'FullControl','Allow'))
-Set-Acl -LiteralPath $path -AclObject $acl
+[System.IO.File]::SetAccessControl($path, $acl)
 """
     subprocess.run(["powershell.exe", "-NoProfile", "-NonInteractive", "-Command", script],
                    env=dict(os.environ, PULSE_PRIVATE_PASSWORD_FILE=str(PASSWORD_FILE)), check=True,
