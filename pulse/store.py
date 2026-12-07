@@ -20,8 +20,7 @@ def configure(connection, _):
 @contextmanager
 def db(write=False):
     with engine.begin() as connection:
-        if write:
-            connection.exec_driver_sql("BEGIN IMMEDIATE")
+        connection.exec_driver_sql("BEGIN IMMEDIATE" if write else "BEGIN")
         yield connection
 
 

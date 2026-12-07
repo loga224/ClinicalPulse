@@ -152,6 +152,8 @@ async def probe(item, observation=None):
                 auth = (user, password) if user and password and not token else None
                 async with httpx.AsyncClient(timeout=timeout, follow_redirects=False, trust_env=False) as client:
                     async with client.stream("GET", url, headers=headers, auth=auth) as response:
+                        if observation is not None:
+                            observation["http_status"] = response.status_code
                         if not response.is_success:
                             return ("unavailable" if response.status_code >= 500 else "degraded",
                                     f"HTTP {response.status_code}")

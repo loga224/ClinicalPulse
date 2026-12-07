@@ -12,6 +12,7 @@ from pynetdicom.sop_class import Verification
 from pulse.main import app, csv_safe
 from pulse.monitor import forge_events, probe, validate_endpoint
 from pulse.operations import cleanup, process_retries
+from pulse.operations import evaluate
 from pulse.store import db, now, run
 
 
@@ -96,6 +97,10 @@ def test_outage_alert_recovery_incident_and_durable_retry(client):
     assert client.post("/api/ingest", json=real, headers=headers).status_code == 201
     assert client.post(f"/api/events/{real['id']}/review").status_code == 200
     assert client.post(f"/api/events/{real['id']}/retry").status_code == 409
+    assert client.put("/api/simulation", json={"scenario": "outage", "enabled": False}).status_code == 200
+    with db(True) as c:
+        evaluate(c)
+    assert next(item for item in client.get("/api/alerts").json() if item["id"] == alert)["resolved"] is None
     assert client.put("/api/simulation", json={"scenario": "recovery", "rate": 1}).status_code == 200
     assert next(item for item in client.get("/api/alerts").json() if item["id"] == alert)["cause"] == "recovered"
     with db(True) as c:

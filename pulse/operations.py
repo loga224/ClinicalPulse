@@ -161,7 +161,12 @@ def evaluate(c):
         if condition == "unavailable":
             alerting = alerting and rule["streak"] >= rule["consecutive"]
         active = rows(c, "SELECT id FROM alerts WHERE rule=? AND resolved IS NULL", rule["id"])
-        recovered = sufficient or (condition in {"unavailable", "connectivity"} and rule["state"] == "healthy")
+        if condition == "unavailable":
+            recovered = rule["state"] == "healthy"
+        elif condition == "connectivity":
+            recovered = rule["state"] == "healthy" or (sufficient and rule["state"] == "degraded")
+        else:
+            recovered = sufficient
         if active and not alerting and recovered:
             run(c, "UPDATE alerts SET resolved=?,cause='recovered' WHERE id=?", ts, active[0]["id"])
             change(c, "alerts")
@@ -233,11 +238,15 @@ class Simulator:
             if protocol == "HL7" and status != "pending":
                 payload.update(control_id=key, ack="AR" if failure else "AA", stage="acknowledged")
             if protocol == "FHIR":
+                if scenario == "validation":
+                    operation = "validate"
                 resource = "Bundle" if operation == "transaction" else self.random.choice(
                     ["Patient", "Encounter", "Observation", "DiagnosticReport", "ServiceRequest", "Claim", "ImagingStudy"])
                 method = {"read": "GET", "search": "GET", "create": "POST", "update": "PUT",
                           "transaction": "POST", "validate": "POST"}[operation]
-                payload.update(resource=resource, method=method, code=code or 200, outcome="invalid" if failure else None)
+                payload.update(operation=operation, resource=resource, method=method,
+                               code=code or (201 if operation == "create" else 200),
+                               outcome="invalid" if failure else None)
             if protocol == "DICOM":
                 payload.update(modality=self.random.choice(["CT", "MR", "DX"]), study_uid=f"2.25.{self.random.getrandbits(100)}",
                                calling_ae="DEMO_MODALITY", called_ae="DEMO_PACS",

@@ -157,7 +157,9 @@ def revoke(name: str, user: Admin):
 @app.get("/api/interfaces")
 def interfaces(user: User):
     with db() as c:
-        return rows(c, "SELECT * FROM interfaces ORDER BY name")
+        return rows(c, """SELECT i.*,
+            (SELECT k.duration FROM checks k WHERE k.interface=i.id AND k.ts=i.checked LIMIT 1) AS last_probe_ms
+            FROM interfaces i ORDER BY i.name""")
 
 
 @app.get("/api/connectors")

@@ -1,6 +1,8 @@
 # Final acceptance
 
-The local monitoring MVP has passed the primary outage workflow and verified genuine portfolio checks. Publication disposition is recorded after detached-checkout installation, browser smoke, dependency and credential checks.
+**Verdict — accepted as a Windows-local synthetic-data portfolio MVP.** A fresh detached checkout installed with the pinned Python dependencies and npm lockfile, built with TypeScript and Vite, and passed 12 Python tests and three Chromium tests. Dependency checks, npm audit, pip-audit and the tracked-file credential scan passed.
+
+Live verification confirmed FHIRForge statistics and an accepted synthetic MLLP probe, authenticated FHIRCore R4 metadata, HealthShield readiness and C-ECHO on a separately authorized local Orthanc instance. The existing ImageFlow listener rejected the association. GulfConnect, ClaimBridge and PatientResolve are documented endpoints without live workflow verification.
 
 | Rubric | Points available | Candidate points |
 |---|---:|---:|
