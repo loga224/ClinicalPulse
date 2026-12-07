@@ -52,6 +52,9 @@ test('outage, alert acknowledgment, incident, transaction trace, recovery and ex
   await page.getByLabel('Root cause category').fill('Demo transport outage');
   await page.getByRole('button',{name:'Update incident'}).click();
   await expect(page.getByText('Verified synthetic delivery recovery.')).toBeVisible();
+  if (process.env.PULSE_SCREENSHOTS) {
+    await page.screenshot({path:'docs/screenshots/incident.png',fullPage:true,animations:'disabled'});
+  }
   await page.getByRole('button',{name:'Performance',exact:true}).click();
   const download = page.waitForEvent('download');
   await page.getByRole('link',{name:'Export CSV'}).click();

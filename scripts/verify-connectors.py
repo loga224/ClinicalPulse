@@ -40,7 +40,5 @@ with httpx.Client(base_url=f"http://127.0.0.1:{args.port}", timeout=10, trust_en
         time.sleep(.5)
     for item in results:
         print(item["id"], item["kind"], item["state"], item["reason"] or "")
-    if {item["id"] for item in results if item["state"] == "healthy"} < required or any(
-        item["state"] != "healthy" for item in results if item["id"] in required
-    ):
+    if not required <= {item["id"] for item in results if item["state"] == "healthy"}:
         raise SystemExit("A required connector did not pass")
